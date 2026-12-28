@@ -190,3 +190,255 @@ public class ObradaKlijentskiZahteva extends Thread{
     }
     
 }
+  private void jButtonPogodiActionPerformed(java.awt.event.ActionEvent evt) {                                              
+        String pogadjanje=jTextFieldPogadjanje.getText();
+        char slovo=pogadjanje.charAt(0);
+        Slovo slovce=new Slovo();
+        slovce.setMesto(-1);
+        slovce.setKarakter(slovo);
+        KlijentskiZahtev kz=new KlijentskiZahtev(operacije.Operacije.POGODI,slovce);
+        komunikacija.Komunikacija.getInstance().posaljiZahtev(kz);
+        ServerskiOdgovor so=komunikacija.Komunikacija.getInstance().primiOdgovor();
+        slovce=(Slovo) so.getOdgovor();
+        if(slovce.getMesto()!=-1){
+            JOptionPane.showMessageDialog(null, "POGODILE STE","POGODJENO",JOptionPane.INFORMATION_MESSAGE);
+            if(slovce.getMesto()==1){
+                jTextFieldSlovo1.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==2){
+                jTextFieldSlovo2.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==3){
+                jTextFieldSlobo3.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==4){
+                jTextFieldSlovo4.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==5){
+                jTextFieldSlovo5.setText(slovce.getKarakter()+"");
+            }
+        }else{
+            JOptionPane.showMessageDialog(null, "NISTE POGODILI","NIJE POGODJENO",JOptionPane.INFORMATION_MESSAGE);
+        }
+        jTextFieldPogadjanje.setText("");
+    }
+    /*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+package Server;
+
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.AbstractList;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ *
+ * @author Jovan
+ */
+public class PokreniServer extends Thread{
+    private ServerSocket server;
+    private List<ObradaKlijentskihZahteva>listaKlijenata=new ArrayList<>();
+    private boolean radi=true;
+    @Override
+    public void run() {
+        try {
+            server=new ServerSocket(9000);
+            while(radi){
+                Socket klijent=server.accept();
+                System.out.println("KLIJENT SE POVEZAO");
+                ObradaKlijentskihZahteva nit=new ObradaKlijentskihZahteva(klijent);
+                listaKlijenata.add(nit);
+                nit.start();
+            }
+        } catch (IOException ex) {
+            System.getLogger(PokreniServer.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
+    public void ugasi(){
+        radi=false;
+        zaustaviSve();
+        
+    }
+
+    private void zaustaviSve() {
+        for(ObradaKlijentskihZahteva kl:listaKlijenata){
+            kl.ugasiGa();
+        }
+        listaKlijenata.clear();
+        if(server!=null &&!server.isClosed()){
+            try {
+                server.close();
+            } catch (IOException ex) {
+                System.getLogger(PokreniServer.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }
+        }
+    }
+    
+    
+}
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+package Server;
+
+import Model.Korisnici;
+import Model.Poruka;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.Socket;
+import transfer.KlijentskiZahtev;
+import transfer.ServerskiOdgovor;
+
+/**
+ *
+ * @author Jovan
+ */
+public class ObradaKlijentskihZahteva extends Thread {
+    private Socket s;
+    ObjectOutputStream oos;
+    ObjectInputStream ois;
+    
+    public ObradaKlijentskihZahteva(Socket s) {
+        try {
+            this.s = s;
+            oos=new ObjectOutputStream(s.getOutputStream());
+            oos.flush();
+            ois=new ObjectInputStream(s.getInputStream());
+        } catch (IOException ex) {
+            System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
+
+    @Override
+    public void run() {
+        while(true){
+            KlijentskiZahtev kz=primiZahtev();
+            ServerskiOdgovor so=new ServerskiOdgovor();
+            if(kz==null) break;
+            switch (kz.getOperacija()) {
+                case 1:
+                    so.setOdgovor(controller.Controller.getInstance().proveriLogin((Korisnici)kz.getParm()));
+                    break;
+                case 2:
+                    so.setOdgovor(controller.Controller.getInstance().listaAktivnih((Poruka) kz.getParm()));
+                default:
+                    throw new AssertionError();
+            }
+            posaljiOdgovor(so);
+        }
+        System.out.println("KLIJENT SE ODJAVIO");
+        ugasiGa();
+    }
+
+    private KlijentskiZahtev primiZahtev() {
+        try {
+            return (KlijentskiZahtev) ois.readObject();
+        } catch (IOException ex) {
+            System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        } catch (ClassNotFoundException ex) {
+            System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        return null;
+    }
+
+    private void posaljiOdgovor(ServerskiOdgovor so) {
+        try {
+            oos.writeObject(so);
+            oos.flush();
+        } catch (IOException ex) {
+            System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        
+    }
+
+    void ugasiGa() {
+        if(ois!=null){
+            try {
+                ois.close();
+            } catch (IOException ex) {
+                System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }
+        }
+        if(oos!=null){
+            try {
+                oos.close();
+            } catch (IOException ex) {
+                System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }
+        }
+        if(s!=null&&!s.isClosed()){
+            try {
+                s.close();
+            } catch (IOException ex) {
+                System.getLogger(ObradaKlijentskihZahteva.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+            }
+        }
+    }
+    
+}
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Singleton.java to edit this template
+ */
+package komunikacija;
+
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.net.Socket;
+import transfer.KlijentskiZahtev;
+import transfer.ServerskiOdgovor;
+
+/**
+ *
+ * @author Jovan
+ */
+public class Komunikacija {
+    private Socket s;
+    private ObjectInputStream ois;
+    private ObjectOutputStream oos;
+    
+    private Komunikacija() {
+        try {
+            s=new Socket("localhost",9000);
+            ois=new ObjectInputStream(s.getInputStream());
+            oos=new ObjectOutputStream(s.getOutputStream());
+            oos.flush();
+        } catch (IOException ex) {
+            System.getLogger(Komunikacija.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+    }
+    public void posaljiZahtev(KlijentskiZahtev kz){
+        try {
+            oos.writeObject(kz);
+            oos.flush();
+        } catch (IOException ex) {
+            System.getLogger(Komunikacija.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        
+    }
+    public ServerskiOdgovor primiOdgovor(){
+        try {
+            return (ServerskiOdgovor) ois.readObject();
+        } catch (IOException ex) {
+            System.getLogger(Komunikacija.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        } catch (ClassNotFoundException ex) {
+            System.getLogger(Komunikacija.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+        }
+        return null;
+    }
+    public static Komunikacija getInstance() {
+        return KomunikacijaHolder.INSTANCE;
+    }
+    
+    private static class KomunikacijaHolder {
+
+        private static final Komunikacija INSTANCE = new Komunikacija();
+    }
+}
