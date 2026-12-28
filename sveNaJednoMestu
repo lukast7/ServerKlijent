@@ -442,3 +442,35 @@ public class Komunikacija {
         private static final Komunikacija INSTANCE = new Komunikacija();
     }
 }
+ private void jButtonPogodiActionPerformed(java.awt.event.ActionEvent evt) {                                              
+        String pogadjanje=jTextFieldPogadjanje.getText();
+        char slovo=pogadjanje.charAt(0);
+        Slovo slovce=new Slovo();
+        slovce.setMesto(-1);
+        slovce.setKarakter(slovo);
+        KlijentskiZahtev kz=new KlijentskiZahtev(operacije.Operacije.POGODI,slovce);
+        komunikacija.Komunikacija.getInstance().posaljiZahtev(kz);
+        ServerskiOdgovor so=komunikacija.Komunikacija.getInstance().primiOdgovor();
+        slovce=(Slovo) so.getOdgovor();
+        if(slovce.getMesto()!=-1){
+            JOptionPane.showMessageDialog(null, "POGODILE STE","POGODJENO",JOptionPane.INFORMATION_MESSAGE);
+            if(slovce.getMesto()==1){
+                jTextFieldSlovo1.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==2){
+                jTextFieldSlovo2.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==3){
+                jTextFieldSlobo3.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==4){
+                jTextFieldSlovo4.setText(slovce.getKarakter()+"");
+            }
+            else if(slovce.getMesto()==5){
+                jTextFieldSlovo5.setText(slovce.getKarakter()+"");
+            }
+        }else{
+            JOptionPane.showMessageDialog(null, "NISTE POGODILI","NIJE POGODJENO",JOptionPane.INFORMATION_MESSAGE);
+        }
+        jTextFieldPogadjanje.setText("");
+    }
